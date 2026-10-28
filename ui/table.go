@@ -233,3 +233,54 @@ func RenderAvailableLayerTable(rows []AvailableLayerRow, width int) string {
 	}
 	return t.Render() + "\n\n" + MutedStyle.Render("Personal layers override shipped layers with the same name.")
 }
+
+// StatusLayerRow preserves the hook and content summary shown by status.
+type StatusLayerRow struct {
+	Name, Hash string
+	Flags      []string
+}
+
+func RenderStatusLayerTable(rows []StatusLayerRow) string {
+	if len(rows) == 0 {
+		return MutedStyle.Render("No layers")
+	}
+	data := make([][]string, len(rows))
+	for i, row := range rows {
+		flags := strings.Join(row.Flags, ", ")
+		if flags == "" {
+			flags = "—"
+		}
+		data[i] = []string{Highlight.Render(row.Name), flags, FormatHash(row.Hash)}
+	}
+	return renderResourceTable([]string{"NAME", "CONTENT", "HASH"}, data)
+}
+
+type StatusVolumeRow struct{ Name, Kind, Size, Mount, Details string }
+
+func RenderStatusVolumeTable(rows []StatusVolumeRow) string {
+	if len(rows) == 0 {
+		return MutedStyle.Render("No volumes")
+	}
+	data := make([][]string, len(rows))
+	for i, row := range rows {
+		size := row.Size
+		if size == "" {
+			size = "—"
+		}
+		data[i] = []string{Highlight.Render(row.Name), row.Kind, size, MutedStyle.Render(row.Mount), row.Details}
+	}
+	return renderResourceTable([]string{"NAME", "TYPE", "SIZE", "MOUNT", "DETAILS"}, data)
+}
+
+func renderResourceTable(headers []string, data [][]string) string {
+	cell := lipgloss.NewStyle().Padding(0, 1)
+	return table.New().Border(lipgloss.NormalBorder()).
+		BorderStyle(lipgloss.NewStyle().Foreground(Muted)).
+		Headers(headers...).Rows(data...).
+		StyleFunc(func(row, col int) lipgloss.Style {
+			if row == table.HeaderRow {
+				return cell.Bold(true).Foreground(Primary)
+			}
+			return cell
+		}).Render()
+}

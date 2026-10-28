@@ -283,56 +283,35 @@ func newStatusCmd(projectPath *string) *cobra.Command {
 			fmt.Fprintln(out)
 
 			ui.PrintSection(out, "Layers:")
-			if len(layerResults) == 0 {
-				fmt.Fprintln(out, ui.MutedStyle.Render("No layers"))
-			} else {
-				for _, layer := range layerResults {
-					flagStr := ""
-					if len(layer.Flags) > 0 {
-						flagStr = " (" + strings.Join(layer.Flags, ", ") + ")"
-					}
-					fmt.Fprintf(out, "  %s %s%s\n", ui.SymbolDot, ui.Bold.Render(layer.Name), flagStr)
-					fmt.Fprintf(out, "    %s\n", ui.MutedStyle.Render(layer.Hash[:8]))
-				}
+			layerRows := make([]ui.StatusLayerRow, len(layerResults))
+			for i, layer := range layerResults {
+				layerRows[i] = ui.StatusLayerRow{Name: layer.Name, Hash: layer.Hash, Flags: layer.Flags}
 			}
+			fmt.Fprintln(out, ui.RenderStatusLayerTable(layerRows))
 			fmt.Fprintln(out)
-
 			ui.PrintSection(out, "Volumes:")
-			if len(blocks) == 0 && len(networks) == 0 && rootSize == "" {
-				fmt.Fprintln(out, ui.MutedStyle.Render("No volumes"))
-				return nil
-			}
 			if rootSize != "" {
-				fmt.Fprintf(out, "  %s root %s\n", ui.SymbolDot, rootSize)
+				ui.PrintKeyValue(out, "Root disk", rootSize)
 			}
+			volumeRows := make([]ui.StatusVolumeRow, 0, len(blocks)+len(networks))
 			for _, vol := range blocks {
-				owner := ""
+				details := vol.Format
 				if vol.Owner != "" {
-					owner = fmt.Sprintf(" owner:%s", vol.Owner)
+					details += " owner:" + vol.Owner
 				}
-				fmt.Fprintf(out, "  %s %s block %s → %s (%s%s)\n",
-					ui.SymbolDot,
-					ui.Bold.Render(vol.Name),
-					vol.Size,
-					vol.Mount,
-					vol.Format,
-					owner,
-				)
+				volumeRows = append(volumeRows, ui.StatusVolumeRow{Name: vol.Name, Kind: "block", Size: vol.Size, Mount: vol.Mount, Details: details})
 			}
 			for _, vol := range networks {
-				opts := ""
+				details := vol.Source
 				if vol.Options != "" {
-					opts = " " + vol.Options
+					details += " " + vol.Options
 				}
-				fmt.Fprintf(out, "  %s %s %s %s → %s%s\n",
-					ui.SymbolDot,
-					ui.Bold.Render(vol.Name),
-					vol.Type,
-					vol.Source,
-					vol.Mount,
-					opts,
-				)
+				volumeRows = append(volumeRows, ui.StatusVolumeRow{Name: vol.Name, Kind: vol.Type, Mount: vol.Mount, Details: details})
 			}
+			if len(volumeRows) > 0 || rootSize == "" {
+				fmt.Fprintln(out, ui.RenderStatusVolumeTable(volumeRows))
+			}
+
 			return nil
 		},
 	}
