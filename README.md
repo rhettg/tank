@@ -17,9 +17,96 @@ Tank has two responsibilities:
 
 ---
 
+## Create your first project
+
+Run `tank init` in a terminal to open guided setup:
+
+1. Choose Ubuntu 24.04 LTS, Ubuntu 22.04 LTS, or a custom image URL/local path.
+2. Pick bundled layers: SSH access (selected by default), dotfiles, Tailscale,
+   console login, and preboot diagnostics. The picker explains each layer and
+   its setup requirements.
+3. Move to **Done — review project** and press Enter, then review your choices
+   and press Enter to create the project.
+
+Use arrow keys to navigate, Space or Enter to toggle layers, Escape to go back, and
+Ctrl+C to cancel. Files are created only after the review step. Existing project
+files are never overwritten.
+
+Ubuntu choices use the host architecture (`amd64` or `arm64`) and publisher
+release URLs, which can change over time. Use a dated image URL or a managed local
+image when you need a fixed base. Initialization does not download or boot an image.
+
+If you select dotfiles or Tailscale, copy the generated `.env.example` to `.env`
+and fill in the values. Then run `tank start` followed by `tank ssh`.
+The optional console layer creates a sudo-enabled `tank` account with password
+`tank`; the picker shows this before you select it.
+
+For scripts or a known image, the explicit form skips the wizard and creates the
+starter project with SSH access:
+
+```bash
+tank init https://cloud-images.ubuntu.com/releases/24.04/release/ubuntu-24.04-server-cloudimg-amd64.img
+```
+
+## Personal bases and layers
+
+Run `tank config init` to create the personal catalog directories and commented
+examples. Existing files are preserved, so it is safe to run again. Rename
+`bases/.example` to `bases/ubuntu-dev` or `layers/.example` to `layers/60-devtools`,
+then edit them. Hidden examples stay out of the picker until renamed.
+
+Tank merges its installed catalog with `$XDG_CONFIG_HOME/tank/` (normally
+`~/.config/tank/`). Personal entries override installed entries with the same
+name. The init picker labels entries as `user` or `Tank`. You do not need to copy
+all the shipped entries or modify system files.
+
+```text
+~/.config/tank/
+├── bases/
+│   └── ubuntu-dev
+└── layers/
+    └── 60-devtools/
+        ├── DESCRIPTION
+        ├── install
+        └── files/
+```
+
+A base catalog file uses its filename as its name, its first comment as an
+optional description, and exactly one non-comment line as the image URL or path:
+
+```text
+# Ubuntu development baseline
+https://example.com/my-dev-image.qcow2
+```
+
+Blank lines and additional comments are ignored. Relative image paths resolve
+against the catalog file's directory. `{arch}` in a URL/path expands to the host
+architecture (`amd64` or `arm64`). Initialization writes only the resolved URL or
+path into the project's `BASE`; project `BASE` parsing is unchanged. Shipped bases
+use the same format under `share/bases/`.
+
+Layers use normal Tank layer directories, including `install`, `firstboot`,
+`preboot`, `files/`, and `volumes/`. Optional plain-text metadata files provide
+picker help: `DESCRIPTION` explains the layer, `SETUP` explains required setup,
+and `.env.example` contributes configuration placeholders to the generated
+project's `.env.example`. Credentials should stay in your project's `.env`.
+
+A numeric prefix controls layer order and is excluded from its override name:
+`60-dotfiles` overrides shipped `00-dotfiles`. Without a numeric prefix, a personal
+layer such as `devtools` is added as `50-devtools`. The `10-base` directory is
+reserved for the generated project provisioning script. Only `user-ssh` is
+selected by default. Duplicate layer names within one catalog are errors.
+
+Projects symlink directly to the selected layer directories, so subsequent edits
+to those directories affect future builds. Run `tank layers --available` from any directory to browse the same merged catalog
+as the picker; add `--json` for descriptions, setup requirements, and source paths.
+Catalog discovery creates no user configuration files. `TANK_SHARE_DIR` continues to override the installed catalog
+location; personal entries are merged on top.
+
 ## Command reference
 
-* **`tank init <base-url>`** — Initialize a new project with BASE, cloud-init, and a starter layer
+* **`tank config init`** — Create personal catalog directories and examples without overwriting files
+* **`tank init [base-url]`** — Interactively choose a base image and bundled layers, or pass an image URL/path for non-interactive setup
 * **`tank start [name] [--no-cache]`** — Build image (if needed) and start the VM (skip cached build stages)
 * **`tank stop [name]`** — Stop the VM
 * **`tank destroy [name]`** — Stop and remove the VM completely
@@ -30,7 +117,7 @@ Tank has two responsibilities:
 * **`tank prune [--apply] [--explain <hash>]`** — Show or remove unreachable cached build artifacts
 * **`tank pin <hash>`** — Keep a cached build even if nothing currently uses it
 * **`tank unpin <hash>`** — Remove a build pin
-* **`tank layers [--json]`** — List layers with content hashes
+* **`tank layers [--available] [--json]`** — List project layers with content hashes, or browse the merged user/shipped catalog
 * **`tank volume list [--instance <name> | --all] [--json]`** — List persistent volumes (`tank volume ls` is an alias)
 * **`tank volume rm <name>`** — Remove a persistent volume
 

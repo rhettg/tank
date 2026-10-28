@@ -22,6 +22,7 @@ func main() {
 
 	rootCmd.AddCommand(newVersionCmd())
 	rootCmd.AddCommand(newInitCmd(&projectPath))
+	rootCmd.AddCommand(newConfigCmd())
 	rootCmd.AddCommand(newLayersCmd(&projectPath))
 	rootCmd.AddCommand(newBuildCmd(&projectPath))
 	rootCmd.AddCommand(newPruneCmd())

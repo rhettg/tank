@@ -2,21 +2,29 @@ package main
 
 import (
 	"fmt"
+	"io"
+	"os"
 
+	"github.com/charmbracelet/x/term"
 	"github.com/rhettg/tank/build"
 	"github.com/rhettg/tank/project"
+	"github.com/rhettg/tank/share"
 	"github.com/rhettg/tank/ui"
 	"github.com/spf13/cobra"
 )
 
 func newLayersCmd(projectPath *string) *cobra.Command {
-	var jsonOutput bool
+	var jsonOutput, available bool
 
 	cmd := &cobra.Command{
 		Use:   "layers",
-		Short: "List project layers and their content hashes",
+		Short: "List project layers or browse available layers",
+		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
+			if available {
+				return listAvailableLayers(out, jsonOutput)
+			}
 			p, err := project.Load(*projectPath)
 			if err != nil {
 				return fmt.Errorf("loading project: %w", err)
@@ -107,6 +115,43 @@ func newLayersCmd(projectPath *string) *cobra.Command {
 			return nil
 		},
 	}
+	cmd.Flags().BoolVar(&available, "available", false, "list user and shipped catalog layers without requiring a project")
 	cmd.Flags().BoolVar(&jsonOutput, "json", false, "print machine-readable JSON")
 	return cmd
+}
+
+func listAvailableLayers(out io.Writer, jsonOutput bool) error {
+	catalog, err := share.CatalogForUser()
+	if err != nil {
+		return fmt.Errorf("loading layer catalog: %w", err)
+	}
+	type layerResult struct {
+		Name        string `json:"name"`
+		Directory   string `json:"directory"`
+		Source      string `json:"source"`
+		Description string `json:"description"`
+		Setup       string `json:"setup,omitempty"`
+		Path        string `json:"path"`
+	}
+	layers := make([]layerResult, 0, len(catalog.Layers))
+	for _, layer := range catalog.Layers {
+		layers = append(layers, layerResult{layer.Name, layer.Directory, layer.Source, layer.Description, layer.Setup, layer.Path})
+	}
+	if jsonOutput {
+		return writeJSON(out, struct {
+			Layers []layerResult `json:"layers"`
+		}{layers})
+	}
+	rows := make([]ui.AvailableLayerRow, len(layers))
+	for i, layer := range layers {
+		rows[i] = ui.AvailableLayerRow{Name: layer.Directory, Source: layer.Source, Description: layer.Description}
+	}
+	width := 100
+	if file, ok := out.(*os.File); ok {
+		if columns, _, err := term.GetSize(file.Fd()); err == nil && columns > 0 {
+			width = columns
+		}
+	}
+	_, err = fmt.Fprintln(out, ui.RenderAvailableLayerTable(rows, width))
+	return err
 }

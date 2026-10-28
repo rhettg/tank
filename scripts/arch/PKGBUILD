@@ -41,6 +41,9 @@ package() {
 
   install -Dm644 scripts/ufw-tank-profile "${pkgdir}/etc/ufw/applications.d/tank"
 
+  install -d "${pkgdir}/usr/share/tank/bases"
+  cp -a share/bases/. "${pkgdir}/usr/share/tank/bases/"
+
   install -d "${pkgdir}/usr/share/tank/layers"
   cp -a share/layers/. "${pkgdir}/usr/share/tank/layers/"
 }

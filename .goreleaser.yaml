@@ -20,6 +20,8 @@ archives:
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     files:
       - share/layers/**/*
+      - share/layers/**/.env.example
+      - share/bases/*
 
 nfpms:
   - package_name: tank
@@ -37,6 +39,9 @@ nfpms:
       postinstall: scripts/postinstall.sh
       postremove: scripts/postremove.sh
     contents:
+      - src: share/bases/
+        dst: /usr/share/tank/bases/
+        type: tree
       - src: share/layers/
         dst: /usr/share/tank/layers/
         type: tree

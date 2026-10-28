@@ -190,3 +190,46 @@ func RenderVolumeTable(rows []VolumeRow) string {
 
 	return t.Render()
 }
+
+// AvailableLayerRow describes a layer in the merged user and shipped catalog.
+type AvailableLayerRow struct {
+	Name, Source, Description string
+}
+
+// RenderAvailableLayerTable uses the same semantic palette and borders as project layers.
+func RenderAvailableLayerTable(rows []AvailableLayerRow, width int) string {
+	if len(rows) == 0 {
+		return MutedStyle.Render("No available layers") + "\n\n" + MutedStyle.Render("Run tank config init to create your personal catalog.")
+	}
+	data := make([][]string, len(rows))
+	for i, row := range rows {
+		data[i] = []string{row.Name, row.Source, strings.Join(strings.Fields(row.Description), " ")}
+	}
+	cell := lipgloss.NewStyle().Padding(0, 1)
+	t := table.New().
+		Border(lipgloss.NormalBorder()).
+		BorderStyle(lipgloss.NewStyle().Foreground(Muted)).
+		Headers("NAME", "SOURCE", "DESCRIPTION").
+		Rows(data...).
+		Wrap(true).
+		StyleFunc(func(row, col int) lipgloss.Style {
+			if row == table.HeaderRow {
+				return cell.Bold(true).Foreground(Primary)
+			}
+			switch col {
+			case 0:
+				return cell.Foreground(Secondary)
+			case 1:
+				if rows[row].Source == "user" {
+					return cell.Foreground(Secondary)
+				}
+				return cell.Foreground(Muted)
+			default:
+				return cell
+			}
+		})
+	if width > 0 {
+		t.Width(width)
+	}
+	return t.Render() + "\n\n" + MutedStyle.Render("Personal layers override shipped layers with the same name.")
+}

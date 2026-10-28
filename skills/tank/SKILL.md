@@ -16,8 +16,8 @@ Deterministic VM images. Disposable machines. Built for libvirt/KVM.
 ## Quick Start
 
 ```bash
-tank init https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img
-# edit layers as needed
+tank init  # interactive base-image and bundled-layer picker
+# fill in .env if the selected layers require it
 tank start
 tank ssh
 ```
@@ -26,8 +26,9 @@ tank ssh
 
 | Command | Description |
 |---------|-------------|
-| `tank init <base-url>` | Initialize project with BASE, cloud-init.yaml, starter layer |
-| `tank layers [-p PATH]` | List layers with content hashes |
+| `tank init [base-url]` | Guided setup; explicit URL/path skips the wizard |
+| `tank layers [-p PATH]` | List project layers with content hashes |
+| `tank layers --available [--json]` | Browse merged personal/shipped layers; no project needed |
 | `tank build [-p PATH] [--no-cache] [--dry-run]` | Build VM image from layers |
 | `tank start [name] [--cpus N] [--memory MB] [--disk SIZE] [--no-cache] [-p PATH]` | Build + start VM |
 | `tank stop [name]` | Graceful shutdown |
@@ -44,6 +45,23 @@ Instance name defaults to project directory basename. Multiple instances from sa
 tank start                     # "myproject"
 tank start secondary --cpus 4  # "secondary"
 ```
+
+## Personal Catalog
+
+Run `tank config init` to create the directories and commented examples without
+overwriting files. Rename `bases/.example` or `layers/.example` to activate them.
+
+`~/.config/tank/` (or `$XDG_CONFIG_HOME/tank/`) extends the installed catalog.
+User entries override shipped entries with the same name and appear in `tank init`.
+
+- `bases/<name>`: optional first `# description`, then exactly one URL/local path.
+  Relative paths resolve beside the catalog file; `{arch}` expands to `amd64`/`arm64`.
+  Project `BASE` still contains only the resolved URL/path.
+- `layers/[NN-]<name>/`: normal layer contents. Numeric prefixes control ordering
+  but do not participate in override names. Unnumbered layers become `50-<name>`.
+  Optional `DESCRIPTION`, `SETUP`, and `.env.example` files supply picker help
+  and environment placeholders. Selected layers are symlinked into the project.
+- `10-base` is reserved for the generated project starter script.
 
 ## Project Layout
 
