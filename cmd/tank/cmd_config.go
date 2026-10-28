@@ -47,8 +47,9 @@ func newConfigCmd() *cobra.Command {
 				ui.PrintStep(out, "Created %s", file.name)
 			}
 			ui.PrintSuccess(out, "Personal catalog ready in %s", dir)
-			fmt.Fprintln(out, "\nRename bases/.example to bases/ubuntu-dev, or layers/.example to layers/60-devtools.")
-			fmt.Fprintln(out, "Edit the examples, then run tank init to choose them.")
+			ui.PrintNextSteps(out,
+				"Rename bases/.example to bases/ubuntu-dev, or layers/.example to layers/60-devtools.\nEdit the examples, then run tank init in a project directory to choose them.",
+				"tank init")
 			return nil
 		},
 	})

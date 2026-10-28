@@ -72,14 +72,15 @@ func newInitCmd(projectPath *string) *cobra.Command {
 			for _, layer := range plan.layers {
 				ui.PrintStep(out, "layers/%s: %s", layer.directory, layer.description)
 			}
+			hint := ""
 			if initEnvExample(plan) != "" {
-				fmt.Fprintln(out, "\nCopy .env.example to .env and fill in the values before starting.")
+				hint = "Copy .env.example to .env and fill in the values before starting."
 			}
 			prefix := "tank"
 			if dir != "." {
 				prefix = fmt.Sprintf("tank --project %q", dir)
 			}
-			fmt.Fprintf(out, "\nNext: %s start\n      %s ssh\n", prefix, prefix)
+			ui.PrintNextSteps(out, hint, prefix+" start", prefix+" ssh")
 			return nil
 		},
 	}

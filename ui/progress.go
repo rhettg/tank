@@ -448,3 +448,15 @@ func RenderKeyValues(rows []KeyValueRow) string {
 	}
 	return out.String()
 }
+
+// PrintNextSteps separates actionable commands from secondary setup guidance.
+func PrintNextSteps(w io.Writer, hint string, commands ...string) {
+	fmt.Fprintln(w)
+	PrintSection(w, "Next:")
+	if hint != "" {
+		fmt.Fprintln(w, MutedStyle.Render(hint))
+	}
+	for _, command := range commands {
+		fmt.Fprintln(w, "  "+Highlight.Render(command))
+	}
+}
