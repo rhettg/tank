@@ -90,7 +90,7 @@ func newVolumeCmd() *cobra.Command {
 					return nil
 				}
 
-				fmt.Fprintln(cmd.OutOrStdout(), ui.RenderVolumeTable(rows))
+				fmt.Fprintln(cmd.OutOrStdout(), ui.RenderVolumeTable(rows, ui.OutputWidth(cmd.OutOrStdout())))
 				return nil
 			},
 		}

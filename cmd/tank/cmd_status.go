@@ -287,7 +287,7 @@ func newStatusCmd(projectPath *string) *cobra.Command {
 			for i, layer := range layerResults {
 				layerRows[i] = ui.StatusLayerRow{Name: layer.Name, Hash: layer.Hash, Flags: layer.Flags}
 			}
-			fmt.Fprintln(out, ui.RenderStatusLayerTable(layerRows))
+			fmt.Fprintln(out, ui.RenderStatusLayerTable(layerRows, ui.OutputWidth(out)))
 			fmt.Fprintln(out)
 			ui.PrintSection(out, "Volumes:")
 			if rootSize != "" {
@@ -309,7 +309,7 @@ func newStatusCmd(projectPath *string) *cobra.Command {
 				volumeRows = append(volumeRows, ui.StatusVolumeRow{Name: vol.Name, Kind: vol.Type, Mount: vol.Mount, Details: details})
 			}
 			if len(volumeRows) > 0 || rootSize == "" {
-				fmt.Fprintln(out, ui.RenderStatusVolumeTable(volumeRows))
+				fmt.Fprintln(out, ui.RenderStatusVolumeTable(volumeRows, ui.OutputWidth(out)))
 			}
 
 			return nil

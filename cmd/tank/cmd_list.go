@@ -100,7 +100,7 @@ func newListCmd() *cobra.Command {
 				return nil
 			}
 
-			fmt.Fprintln(out, ui.RenderInstanceTable(rows))
+			fmt.Fprintln(out, ui.RenderInstanceTable(rows, ui.OutputWidth(out)))
 			return nil
 		},
 	}

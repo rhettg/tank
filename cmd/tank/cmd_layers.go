@@ -3,9 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
-	"os"
 
-	"github.com/charmbracelet/x/term"
 	"github.com/rhettg/tank/build"
 	"github.com/rhettg/tank/project"
 	"github.com/rhettg/tank/share"
@@ -111,7 +109,7 @@ func newLayersCmd(projectPath *string) *cobra.Command {
 				return writeJSON(out, result)
 			}
 
-			fmt.Fprintln(out, ui.RenderLayerTable(p.Base, baseCached, rows))
+			fmt.Fprintln(out, ui.RenderLayerTable(p.Base, baseCached, rows, ui.OutputWidth(out)))
 			return nil
 		},
 	}
@@ -146,12 +144,7 @@ func listAvailableLayers(out io.Writer, jsonOutput bool) error {
 	for i, layer := range layers {
 		rows[i] = ui.AvailableLayerRow{Name: layer.Directory, Source: layer.Source, Description: layer.Description}
 	}
-	width := 100
-	if file, ok := out.(*os.File); ok {
-		if columns, _, err := term.GetSize(file.Fd()); err == nil && columns > 0 {
-			width = columns
-		}
-	}
-	_, err = fmt.Fprintln(out, ui.RenderAvailableLayerTable(rows, width))
+
+	_, err = fmt.Fprintln(out, ui.RenderAvailableLayerTable(rows, ui.OutputWidth(out)))
 	return err
 }
