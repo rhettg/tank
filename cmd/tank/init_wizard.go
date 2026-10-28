@@ -250,7 +250,10 @@ func (m initWizard) View() string {
 		}
 	case 3:
 		b.WriteString(ui.Bold.Render("Ready to create your project") + "\n\n")
-		b.WriteString("Directory  " + m.dir + "\nBase       " + m.plan.base + "\n\n")
+		b.WriteString(ui.RenderKeyValues([]ui.KeyValueRow{
+			{Label: "Directory", Value: ui.MutedStyle.Render(m.dir)},
+			{Label: "Base", Value: ui.Highlight.Render(m.plan.base)},
+		}) + "\n")
 		for _, layer := range m.plan.layers {
 			b.WriteString(ui.SuccessStyle.Render("✓ ") + layer.name + "\n")
 			if layer.setup != "" {

@@ -431,3 +431,20 @@ func (d *WaitingDots) Stop(success bool) {
 		fmt.Fprintf(d.w, "\r  %s%s\n", d.message, ErrorStyle.Render(" failed"))
 	}
 }
+
+// KeyValueRow is a labeled value for a compact inspection or review section.
+type KeyValueRow struct{ Label, Value string }
+
+// RenderKeyValues aligns values while retaining the shared bold label style.
+func RenderKeyValues(rows []KeyValueRow) string {
+	width := 0
+	for _, row := range rows {
+		width = max(width, lipgloss.Width(row.Label+":"))
+	}
+	var out strings.Builder
+	for _, row := range rows {
+		label := row.Label + ":"
+		out.WriteString(Bold.Render(label) + strings.Repeat(" ", width-lipgloss.Width(label)+1) + row.Value + "\n")
+	}
+	return out.String()
+}
