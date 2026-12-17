@@ -30,7 +30,7 @@ func TestPackagePlans(t *testing.T) {
 
 func TestToolScope(t *testing.T) {
 	has := func(tool string) bool {
-		return slices.Contains([]string{"virsh", "virt-customize", "guestfish", "qemu-img", "virt-install", "xorriso"}, tool)
+		return slices.Contains([]string{"virsh", "virt-customize", "guestfish", "qemu-img", "virt-install", "xorriso", "lvm", "dhcpcd"}, tool)
 	}
 	var build, full, unknown Report
 	build.tools(detectPlatform("ID=arch"), has, Build)
@@ -154,6 +154,21 @@ printf 'Active: yes\nAutostart: %s\n' "$AUTOSTART"`,
 		r.network(t.Context(), platform{}, true)
 		if r.Ready() != (auto == "yes") || (len(r.Actions) > 0) != (auto == "no") {
 			t.Fatalf("%s: %v", auto, r)
+		}
+	}
+}
+
+func TestArchApplianceDependencies(t *testing.T) {
+	var r Report
+	r.tools(detectPlatform("ID=arch"), func(tool string) bool {
+		return tool != "lvm" && tool != "dhcpcd"
+	}, Build)
+	if r.Ready() || len(r.Actions) != 1 {
+		t.Fatalf("missing guestfs dependencies: %v", r)
+	}
+	for _, pkg := range []string{"lvm2", "dhcpcd"} {
+		if !slices.Contains(r.Actions[0].args, pkg) {
+			t.Errorf("missing %s in %v", pkg, r.Actions)
 		}
 	}
 }

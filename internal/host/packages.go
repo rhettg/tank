@@ -7,7 +7,12 @@ import (
 	"strings"
 )
 
+type dependency struct {
+	pkg, tool string
+}
+
 type platform struct {
+	applianceTools                  []dependency
 	install                         []string
 	libvirt, emulator, image        string
 	customize, guestfish            string
@@ -27,16 +32,19 @@ func detectPlatform(release string) platform {
 		switch id {
 		case "arch", "omarchy":
 			return platform{
-				install:     []string{"pacman", "-S", "--needed"},
-				libvirt:     "libvirt",
-				emulator:    "qemu-base",
-				image:       "qemu-img",
-				customize:   "guestfs-tools",
-				guestfish:   "libguestfs",
-				virtInstall: "virt-install",
-				iso:         "cdrtools",
-				dns:         "dnsmasq",
-				firewall:    "iptables",
+				// Arch supermin omits optional host packages from the appliance.
+				// Tank probes LVM even on plain disks and runs networked installs.
+				applianceTools: []dependency{{"lvm2", "lvm"}, {"dhcpcd", "dhcpcd"}},
+				install:        []string{"pacman", "-S", "--needed"},
+				libvirt:        "libvirt",
+				emulator:       "qemu-base",
+				image:          "qemu-img",
+				customize:      "guestfs-tools",
+				guestfish:      "libguestfs",
+				virtInstall:    "virt-install",
+				iso:            "cdrtools",
+				dns:            "dnsmasq",
+				firewall:       "iptables",
 			}
 		case "debian", "ubuntu":
 			emulator := "qemu-system-x86"
@@ -98,6 +106,9 @@ func (r *Report) tools(p platform, has func(string) bool, scope Scope) {
 	require(p.libvirt, "virsh")
 	require(p.customize, "virt-customize")
 	require(p.guestfish, "guestfish")
+	for _, dep := range p.applianceTools {
+		require(dep.pkg, dep.tool)
+	}
 	require(p.image, "qemu-img")
 	require(p.virtInstall, "virt-install")
 	require(p.iso, "genisoimage", "mkisofs", "xorriso")
