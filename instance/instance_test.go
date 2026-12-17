@@ -6,6 +6,7 @@ import (
 )
 
 func TestInstanceDir(t *testing.T) {
+	t.Setenv("TANK_CACHE_DIR", "")
 	dir, err := InstanceDir("test-instance")
 	if err != nil {
 		t.Fatalf("InstanceDir() error: %v", err)
@@ -32,12 +33,14 @@ func TestLoadNonExistent(t *testing.T) {
 }
 
 func TestDomainName(t *testing.T) {
-	// Create a fake instance directory at the expected path
-	instanceDir := "/var/lib/tank/instances/myproject"
-	if err := os.MkdirAll(instanceDir, 0755); err != nil {
-		t.Skipf("cannot create test directory (need write access to /var/lib/tank): %v", err)
+	t.Setenv("TANK_CACHE_DIR", t.TempDir())
+	instanceDir, err := InstanceDir("myproject")
+	if err != nil {
+		t.Fatal(err)
 	}
-	defer os.RemoveAll(instanceDir)
+	if err := os.MkdirAll(instanceDir, 0755); err != nil {
+		t.Fatal(err)
+	}
 
 	// Create disk file so Load doesn't fail
 	if err := os.WriteFile(instanceDir+"/disk.qcow2", []byte("fake"), 0644); err != nil {

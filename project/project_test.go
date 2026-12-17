@@ -37,7 +37,7 @@ func TestLoad(t *testing.T) {
 		hasPreboot   bool
 		numVolumes   int
 	}{
-		{"10-common", true, true, false, false, 2},  // has volumes/root and volumes/testdata
+		{"10-common", true, true, false, false, 2}, // has volumes/root and volumes/testdata
 		{"20-devtools", true, false, false, false, 0},
 		{"20-user-ssh", true, false, false, true, 0},
 		{"50-preboot-test", false, false, false, true, 0},

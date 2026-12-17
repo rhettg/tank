@@ -16,6 +16,7 @@ import (
 )
 
 func TestCacheDir(t *testing.T) {
+	t.Setenv("TANK_CACHE_DIR", "")
 	dir, err := CacheDir()
 	if err != nil {
 		t.Fatalf("CacheDir() error: %v", err)
@@ -130,10 +131,7 @@ func TestBaseImagePath(t *testing.T) {
 }
 
 func TestDownloadBaseImage(t *testing.T) {
-	// Ensure we can write to the storage directory
-	if err := os.MkdirAll("/var/lib/tank/images", 0755); err != nil {
-		t.Skipf("cannot create storage directory (need write access to /var/lib/tank): %v", err)
-	}
+	t.Setenv("TANK_CACHE_DIR", t.TempDir())
 
 	// Create a test server
 	testContent := []byte("test image content")
@@ -142,10 +140,6 @@ func TestDownloadBaseImage(t *testing.T) {
 		w.Write(testContent)
 	}))
 	defer server.Close()
-
-	// Clean up test image after test
-	imagePath := "/var/lib/tank/images/test-download.img"
-	defer os.Remove(imagePath)
 
 	// Download the image
 	var progress bytes.Buffer
@@ -183,9 +177,7 @@ func TestDownloadBaseImage(t *testing.T) {
 }
 
 func TestDownloadBaseImageNotFound(t *testing.T) {
-	if err := os.MkdirAll("/var/lib/tank/images", 0755); err != nil {
-		t.Skipf("cannot create storage directory (need write access to /var/lib/tank): %v", err)
-	}
+	t.Setenv("TANK_CACHE_DIR", t.TempDir())
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)

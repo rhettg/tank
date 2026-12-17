@@ -21,6 +21,8 @@ func main() {
 	rootCmd.PersistentFlags().BoolVarP(&verbose, "verbose", "v", false, "show verbose command output")
 
 	rootCmd.AddCommand(newVersionCmd())
+	rootCmd.AddCommand(newDoctorCmd())
+	rootCmd.AddCommand(newSetupCmd())
 	rootCmd.AddCommand(newInitCmd(&projectPath))
 	rootCmd.AddCommand(newConfigCmd())
 	rootCmd.AddCommand(newLayersCmd(&projectPath))

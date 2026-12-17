@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/bubbles/progress"
+	"github.com/rhettg/tank/internal/host"
 	"github.com/rhettg/tank/project"
 	"github.com/rhettg/tank/ui"
 )
@@ -24,7 +25,7 @@ func CacheDir() (string, error) {
 	if dir := os.Getenv("TANK_CACHE_DIR"); dir != "" {
 		return dir, nil
 	}
-	return "/var/lib/tank", nil
+	return host.DefaultDir, nil
 }
 
 // BaseImagePath returns the cache path for a base image URL.

@@ -17,6 +17,37 @@ Tank has two responsibilities:
 
 ---
 
+## Prepare the host
+
+Run these commands as the user who will run Tank. They work outside a project,
+including after a mise or tarball install. Use `./tank` for a local source build.
+
+```bash
+tank doctor         # Check the host without sudo
+tank setup          # Preview changes
+tank setup --apply  # Run the proposed changes with sudo and check again
+```
+
+`doctor` checks the build tools, KVM device access, group membership in the
+current session, storage access, the system libvirt connection and the default
+network. It exits nonzero if any check fails. It doesn't build an image or boot a VM.
+
+On Arch (including Omarchy), Debian, Ubuntu and Fedora, setup can install missing
+packages, add your account to the libvirt and kvm groups, configure
+`/var/lib/tank`, enable libvirt with systemd, and start the existing default
+network with autostart. Review the plan before applying it. Membership in
+`libvirt` grants management access to system VMs. Package managers may prompt
+for confirmation. Setup stops at the first failed command. Rerun it to see
+what remains.
+
+**Log out and back in after group changes**, then run `tank doctor` again.
+The verification after `--apply` exits nonzero while checks still fail, including
+when the current session has stale groups.
+
+Setup leaves firewall rules, hardware virtualization settings, custom
+`TANK_CACHE_DIR` paths and missing network definitions to you. See the
+[prerequisites](#prerequisites) for manual setup and networking guidance.
+
 ## Create your first project
 
 Run `tank init` in a terminal to open guided setup:
@@ -104,6 +135,9 @@ Catalog discovery creates no user configuration files. `TANK_SHARE_DIR` continue
 location; personal entries are merged on top.
 
 ## Command reference
+
+* **`tank doctor`** — Check host readiness and show fixes
+* **`tank setup [--apply]`** — Preview host changes or apply them with sudo
 
 * **`tank config init`** — Create personal catalog directories and examples without overwriting files
 * **`tank init [base-url]`** — Interactively choose a base image and bundled layers, or pass an image URL/path for non-interactive setup
