@@ -535,32 +535,40 @@ Instances remain unique.
 
 ---
 
-## Testing host setup
+## Integration tests
 
-Run `go test ./...` for the unit suite. For a real installation test, use an
-x86-64 Linux host with nested KVM enabled, 6 GiB of available RAM for the VM,
-several GiB of disk space and internet access. Install QEMU with user networking,
-`qemu-img`, `genisoimage`, OpenSSH, Go, curl and GNU coreutils. Run as a regular
-user with access to `/dev/kvm`.
+Run `go test ./...` for unit tests. The integration harness builds the checkout
+and boots a disposable Linux host directly with QEMU. It installs packages and
+configures libvirt inside that guest. The workstation only needs x86-64 Linux,
+nested KVM, about 6 GiB of available RAM per test, several GiB of free disk,
+internet access, Go, QEMU with user networking, `qemu-img`, `genisoimage`,
+OpenSSH, curl, tar and GNU coreutils. Run as a regular user with access to
+`/dev/kvm`.
 
 ```bash
-scripts/integration/host.sh
-scripts/integration/host.sh --lifecycle
+scripts/integration/host.sh                            # Ubuntu 24.04 setup
+scripts/integration/host.sh --distro arch --lifecycle  # One complete run
+scripts/integration/host.sh --distro all --lifecycle   # Ubuntu, Arch, Fedora 44
 ```
 
-Both modes build the checkout and boot a fresh Ubuntu 24.04 guest directly with
-QEMU. The test expects the initial doctor check to fail, previews and applies
-setup, reconnects to activate groups, and verifies storage, repeat setup and
-recovery from a stopped network. All package installation and system changes
-run inside the guest. A failed assertion exits nonzero.
+`--distro` selects the system running Tank. Choose `ubuntu` (default), `arch`,
+`fedora` or `all`. The last option runs the guests sequentially, continues after
+a failure and returns a nonzero status if any test fails.
 
-`--lifecycle` also builds a layer, boots a nested VM, reads the layer's file over
-`tank ssh`, waits for graceful shutdown and verifies that destroy removed both
-the domain and the instance directory.
+The setup test checks a clean host, previews and applies setup, reconnects to
+activate group membership, repeats setup and verifies recovery from a stopped
+libvirt network with autostart disabled.
 
-The first run verifies the cloud image against Ubuntu's SHA-256 manifest and
-caches it at `dist/vm-cache/noble.img`. Remove that file between runs to refresh
-it. Each run uses its own disk overlay and SSH keys and removes them on exit.
+`--lifecycle` also runs a small project from `tank init` through `tank destroy`.
+Every host builds the same Ubuntu guest. A local HTTP server supplies the verified
+base image, and the bundled SSH layer uses the network for its dependencies.
+The test checks the running VM through SSH and public JSON output. It verifies
+that SSH restarts a stopped VM, that an edited layer reaches the replacement
+VM, and that only the persistent volume keeps its data after destruction.
+
+Images are checked against publisher SHA-256 manifests when downloaded and
+cached in `dist/vm-cache/`. Remove the corresponding `.img` file between runs
+to refresh it. Each run discards its disk overlay and SSH keys on exit.
 
 ## Claude Code
 
