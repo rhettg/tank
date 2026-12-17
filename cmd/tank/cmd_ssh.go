@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"os/user"
@@ -82,42 +83,17 @@ func newSSHCmd(projectPath *string) *cobra.Command {
 				"-o", "LogLevel=ERROR",
 			}
 
-			probeSSHArgs := append([]string(nil), sshArgs...)
-			if shouldDisableTTY(extraSSHArgs) {
-				sshArgs = append(sshArgs, "-T")
-			}
-
-			destination := fmt.Sprintf("%s@%s", currentUser.Username, ip)
-			sshArgs = append(sshArgs, destination)
-			probeSSHArgs = append(probeSSHArgs, "-T", destination)
-
-			// Append any extra args passed after --
-			sshArgs = append(sshArgs, extraSSHArgs...)
-
-			// Wait for SSH to become available by probing quietly
-			sshAttempt := 0
-			err = ui.RunWithWaiting(os.Stderr, "Waiting for SSH", 2*time.Second, func() (bool, error) {
-				sshAttempt++
-				probe := exec.Command("ssh", append(probeSSHArgs, "true")...)
-				if output, err := probe.CombinedOutput(); err != nil {
-					var exitErr *exec.ExitError
-					if errors.As(err, &exitErr) && exitErr.ExitCode() == 255 {
-						if sshAttempt >= 30 {
-							return false, fmt.Errorf("timed out waiting for SSH connection")
-						}
-						return false, nil
-					}
-					// Non-connection error (e.g. auth failure)
-					fmt.Fprintf(os.Stderr, "%s", output)
-					return false, fmt.Errorf("SSH failed: %w", err)
-				}
-				return true, nil
-			})
+			destination, err := waitForSSH(os.Stderr, currentUser.Username, ip, inst.IPAddress, sshArgs, 2*time.Second)
 			if err != nil {
 				return err
 			}
 
-			// Run the real interactive SSH session
+			// Use the destination that passed the probe.
+			if shouldDisableTTY(extraSSHArgs) {
+				sshArgs = append(sshArgs, "-T")
+			}
+			sshArgs = append(sshArgs, destination)
+			sshArgs = append(sshArgs, extraSSHArgs...)
 			sshExec := exec.Command("ssh", sshArgs...)
 			sshExec.Stdin = os.Stdin
 			sshExec.Stdout = os.Stdout
@@ -160,4 +136,39 @@ func shouldDisableTTY(extraSSHArgs []string) bool {
 	}
 
 	return true
+}
+
+// Libvirt may report the previous VM's lease until DHCP completes. Refresh it
+// between probes, then use the exact destination that answered.
+func waitForSSH(out io.Writer, username, ip string, lookup func() (string, error), args []string, interval time.Duration) (string, error) {
+	probeArgs := append(args, "-T", "-o", "ConnectTimeout=5")
+	var destination string
+	attempts := 0
+	err := ui.RunWithWaiting(out, "Waiting for SSH", interval, func() (bool, error) {
+		if attempts >= 30 {
+			return false, fmt.Errorf("timed out waiting for SSH connection")
+		}
+		if attempts > 0 {
+			addr, err := lookup()
+			if err != nil {
+				return false, err
+			}
+			ip = addr
+		}
+		attempts++
+		if ip == "" {
+			return false, nil
+		}
+		destination = username + "@" + ip
+		output, err := exec.Command("ssh", append(probeArgs, destination, "true")...).CombinedOutput()
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) && exitErr.ExitCode() == 255 {
+			return false, nil
+		}
+		if err != nil {
+			return false, fmt.Errorf("SSH failed: %w: %s", err, output)
+		}
+		return true, nil
+	})
+	return destination, err
 }
