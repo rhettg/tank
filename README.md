@@ -35,7 +35,8 @@ network. It exits nonzero if any check fails. It doesn't build an image or boot 
 On Arch (including Omarchy), Debian, Ubuntu and Fedora, setup can install missing
 packages, add your account to the libvirt and kvm groups, configure
 `/var/lib/tank`, enable libvirt with systemd, and start the existing default
-network with autostart. Review the plan before applying it. Membership in
+network with autostart. On hosts with restricted kernel access, setup can also
+build a fixed guestfs appliance. Review the plan before applying it. Membership in
 `libvirt` grants management access to system VMs. Package managers may prompt
 for confirmation. Setup stops at the first failed command. Rerun it to see
 what remains.
@@ -262,15 +263,20 @@ Tank requires **libvirt**, **QEMU/KVM**, and uses `qemu:///system` for VM manage
 
 Tank relies on `virt-customize` (libguestfs). On some distros (notably Ubuntu),
 libguestfs cannot build its supermin appliance without a readable host kernel.
-Tank will try to use a fixed appliance in this order:
+Tank looks for an appliance in the following order.
 
 * Cached appliance in `/var/lib/tank/guestfs/`
-* System appliance (eg. `/usr/lib/libguestfs/appliance`)
-* Build a fixed appliance with `libguestfs-make-fixed-appliance`
+* System appliance (for example, `/usr/lib/libguestfs/appliance`)
+* Appliance specified by `LIBGUESTFS_PATH`
+* Appliance built by setup at `/var/cache/tank/appliance`
+* Local build with `libguestfs-make-fixed-appliance` when a kernel is readable
 * Download a prebuilt appliance from `download.libguestfs.org`
 
-You can override the appliance path by setting `LIBGUESTFS_PATH` before running
-`tank`.
+If the kernel is unreadable and no usable appliance exists, `tank setup --apply`
+runs `libguestfs-make-fixed-appliance` with sudo. The resulting kernel copy,
+initrd and root image are readable by the libvirt group. The original kernel
+permissions stay unchanged. The cache is separate from the group-writable
+image store.
 
 ### Build defaults
 
@@ -528,6 +534,33 @@ Images remain reusable.
 Instances remain unique.
 
 ---
+
+## Testing host setup
+
+Run `go test ./...` for the unit suite. For a real installation test, use an
+x86-64 Linux host with nested KVM enabled, 6 GiB of available RAM for the VM,
+several GiB of disk space and internet access. Install QEMU with user networking,
+`qemu-img`, `genisoimage`, OpenSSH, Go, curl and GNU coreutils. Run as a regular
+user with access to `/dev/kvm`.
+
+```bash
+scripts/integration/host.sh
+scripts/integration/host.sh --lifecycle
+```
+
+Both modes build the checkout and boot a fresh Ubuntu 24.04 guest directly with
+QEMU. The test expects the initial doctor check to fail, previews and applies
+setup, reconnects to activate groups, and verifies storage, repeat setup and
+recovery from a stopped network. All package installation and system changes
+run inside the guest. A failed assertion exits nonzero.
+
+`--lifecycle` also builds a layer, boots a nested VM, reads the layer's file over
+`tank ssh`, waits for graceful shutdown and verifies that destroy removed both
+the domain and the instance directory.
+
+The first run verifies the cloud image against Ubuntu's SHA-256 manifest and
+caches it at `dist/vm-cache/noble.img`. Remove that file between runs to refresh
+it. Each run uses its own disk overlay and SSH keys and removes them on exit.
 
 ## Claude Code
 

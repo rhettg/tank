@@ -87,6 +87,7 @@ func Inspect(ctx context.Context, dir string, scope Scope) Report {
 	}
 	if scope == Full {
 		r.network(ctx, p, connected)
+		r.appliance(ctx, dir)
 		if len(p.install) == 0 && !r.Ready() {
 			r.Actions = nil
 			r.check("Automatic setup", false, "Install prerequisites manually on this distribution")

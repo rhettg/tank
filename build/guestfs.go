@@ -1,6 +1,7 @@
 package build
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -9,8 +10,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"syscall"
 
+	"github.com/rhettg/tank/internal/host"
 	"github.com/rhettg/tank/ui"
 )
 
@@ -20,22 +21,23 @@ const guestfsApplianceBaseURL = "https://download.libguestfs.org/binaries/applia
 // Returns the appliance directory to use via LIBGUESTFS_PATH, or an empty
 // string to fall back to supermin.
 func EnsureGuestfsAppliance(progress io.Writer) (string, error) {
-	version, err := guestfsVersion()
+	version, err := host.GuestfsVersion(context.Background())
 	if err != nil {
 		return "", err
 	}
 
-	cacheDir, err := guestfsCacheDir(version)
+	dir, err := CacheDir()
 	if err != nil {
 		return "", err
 	}
 
-	if hasAppliance(cacheDir) {
+	cacheDir := host.AppliancePath(dir, version)
+	if host.HasAppliance(cacheDir) {
 		ui.PrintStep(progress, "Guestfs appliance cached %s", ui.MutedStyle.Render(cacheDir))
 		return cacheDir, nil
 	}
 
-	if systemDir := systemApplianceDir(); systemDir != "" {
+	if systemDir := host.SystemAppliance(); systemDir != "" {
 		ui.PrintStep(progress, "Guestfs appliance system %s", ui.MutedStyle.Render(systemDir))
 		return systemDir, nil
 	}
@@ -44,7 +46,7 @@ func EnsureGuestfsAppliance(progress io.Writer) (string, error) {
 		return "", fmt.Errorf("creating guestfs cache directory: %w", err)
 	}
 
-	if !kernelReadable() {
+	if !host.KernelReadable() {
 		ui.PrintStep(progress, "Host kernel unreadable; skipping local build and downloading prebuilt appliance")
 		if err := downloadAppliance(version, cacheDir, progress); err != nil {
 			return "", err
@@ -75,56 +77,6 @@ func EnsureGuestfsAppliance(progress io.Writer) (string, error) {
 	return cacheDir, nil
 }
 
-func guestfsVersion() (string, error) {
-	cmd := exec.Command("virt-customize", "--version")
-	output, err := cmd.Output()
-	if err != nil {
-		return "", fmt.Errorf("reading virt-customize version: %w", err)
-	}
-	fields := strings.Fields(string(output))
-	if len(fields) < 2 {
-		return "", fmt.Errorf("unexpected virt-customize version output: %q", strings.TrimSpace(string(output)))
-	}
-	return fields[len(fields)-1], nil
-}
-
-func guestfsCacheDir(version string) (string, error) {
-	cacheDir, err := CacheDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(cacheDir, "guestfs", "appliance-"+version), nil
-}
-
-func systemApplianceDir() string {
-	candidates := []string{
-		"/usr/lib/libguestfs/appliance",
-		"/usr/lib/guestfs/appliance",
-		"/usr/local/lib/guestfs/appliance",
-	}
-	for _, dir := range candidates {
-		if hasAppliance(dir) {
-			return dir
-		}
-	}
-	if p := os.Getenv("LIBGUESTFS_PATH"); p != "" && hasAppliance(p) {
-		return p
-	}
-	return ""
-}
-
-func hasAppliance(dir string) bool {
-	if dir == "" {
-		return false
-	}
-	for _, name := range []string{"kernel", "initrd", "root"} {
-		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
-			return false
-		}
-	}
-	return true
-}
-
 func buildFixedAppliance(dir string, progress io.Writer) error {
 	if err := os.RemoveAll(dir); err != nil {
 		return err
@@ -135,7 +87,7 @@ func buildFixedAppliance(dir string, progress io.Writer) error {
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("libguestfs-make-fixed-appliance: %w", err)
 	}
-	if !hasAppliance(dir) {
+	if !host.HasAppliance(dir) {
 		return errors.New("fixed appliance missing expected files")
 	}
 	return nil
@@ -223,7 +175,7 @@ func downloadApplianceVersion(version string, destDir string, progress io.Writer
 	}
 
 	extracted := filepath.Join(tmpDir, "appliance")
-	if !hasAppliance(extracted) {
+	if !host.HasAppliance(extracted) {
 		os.Remove(tmpTar)
 		os.RemoveAll(tmpDir)
 		return errors.New("downloaded appliance missing expected files")
@@ -273,20 +225,4 @@ func uniqueStrings(values []string) []string {
 		out = append(out, value)
 	}
 	return out
-}
-
-func kernelReadable() bool {
-	matches, _ := filepath.Glob("/boot/vmlinuz-*")
-	if len(matches) == 0 {
-		matches, _ = filepath.Glob("/boot/vmlinuz*")
-	}
-	if len(matches) == 0 {
-		return true
-	}
-	for _, kernel := range matches {
-		if err := syscall.Access(kernel, syscall.O_RDONLY); err == nil {
-			return true
-		}
-	}
-	return false
 }
