@@ -78,10 +78,19 @@ func EnsureGuestfsAppliance(progress io.Writer) (string, error) {
 }
 
 func buildFixedAppliance(dir string, progress io.Writer) error {
+	// The helper copies libguestfs's supermin cache, which can predate
+	// installation of optional tools such as sgdisk.
+	cache, err := os.MkdirTemp(filepath.Dir(dir), ".supermin-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(cache)
+
 	if err := os.RemoveAll(dir); err != nil {
 		return err
 	}
 	cmd := exec.Command("libguestfs-make-fixed-appliance", dir)
+	cmd.Env = append(os.Environ(), "LIBGUESTFS_CACHEDIR="+cache)
 	cmd.Stdout = progress
 	cmd.Stderr = progress
 	if err := cmd.Run(); err != nil {

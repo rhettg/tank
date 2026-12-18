@@ -8,7 +8,7 @@ arch=(x86_64 aarch64)
 url="https://github.com/rhettg/tank"
 license=("ISC")
 install=tank.install
-depends=(libvirt qemu-base libguestfs guestfs-tools lvm2 dhcpcd virt-install dnsmasq iptables-nft)
+depends=(libvirt qemu-base libguestfs guestfs-tools lvm2 dhcpcd gptfdisk virt-install dnsmasq iptables-nft)
 optdepends=(
   "cdrtools: provides mkisofs for cloud-init ISOs"
   "libisoburn: provides xorriso for cloud-init ISOs"

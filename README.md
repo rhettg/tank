@@ -259,6 +259,10 @@ Tank requires **libvirt**, **QEMU/KVM**, and uses `qemu:///system` for VM manage
 * `virt-install` (deb: `virtinst`, rpm: `virt-install`)
 * `genisoimage` (or `mkisofs`/`xorriso` for cloud-init ISOs)
 
+On Arch and Omarchy, install `lvm2`, `dhcpcd` and `gptfdisk` before building
+the appliance. Tank uses `sgdisk` from `gptfdisk` to grow GPT disks.
+`tank setup --apply` installs missing packages.
+
 ### Guestfs appliance cache
 
 Tank relies on `virt-customize` (libguestfs). On some distros (notably Ubuntu),
@@ -268,7 +272,7 @@ Tank looks for an appliance in the following order.
 * Cached appliance in `/var/lib/tank/guestfs/`
 * System appliance (for example, `/usr/lib/libguestfs/appliance`)
 * Appliance specified by `LIBGUESTFS_PATH`
-* Appliance built by setup at `/var/cache/tank/appliance`
+* Appliance built by setup under `/var/cache/tank/`
 * Local build with `libguestfs-make-fixed-appliance` when a kernel is readable
 * Download a prebuilt appliance from `download.libguestfs.org`
 

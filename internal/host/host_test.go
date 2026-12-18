@@ -30,7 +30,7 @@ func TestPackagePlans(t *testing.T) {
 
 func TestToolScope(t *testing.T) {
 	has := func(tool string) bool {
-		return slices.Contains([]string{"virsh", "virt-customize", "guestfish", "qemu-img", "virt-install", "xorriso", "lvm", "dhcpcd"}, tool)
+		return slices.Contains([]string{"virsh", "virt-customize", "guestfish", "qemu-img", "virt-install", "xorriso", "lvm", "dhcpcd", "sgdisk"}, tool)
 	}
 	var build, full, unknown Report
 	build.tools(detectPlatform("ID=arch"), has, Build)
@@ -169,6 +169,18 @@ func TestArchApplianceDependencies(t *testing.T) {
 	for _, pkg := range []string{"lvm2", "dhcpcd"} {
 		if !slices.Contains(r.Actions[0].args, pkg) {
 			t.Errorf("missing %s in %v", pkg, r.Actions)
+		}
+	}
+}
+
+func TestMissingSGDisk(t *testing.T) {
+	for _, scope := range []Scope{Build, Full} {
+		var r Report
+		r.tools(detectPlatform("ID=omarchy"), func(tool string) bool {
+			return tool != "sgdisk"
+		}, scope)
+		if r.Ready() || len(r.Actions) != 1 || !slices.Contains(r.Actions[0].args, "gptfdisk") {
+			t.Fatalf("scope %d should require gptfdisk: %v", scope, r)
 		}
 	}
 }

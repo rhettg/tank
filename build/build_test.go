@@ -756,3 +756,31 @@ func TestAutoPruneDeletesReclaimableBuilds(t *testing.T) {
 		t.Fatalf("progress = %q, want reclaim summary", progress.String())
 	}
 }
+
+func TestFixedApplianceUsesFreshSuperminCache(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("LIBGUESTFS_CACHEDIR", dir)
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	helper := `#!/bin/sh
+set -eu
+mkdir "$1"
+test -d "$LIBGUESTFS_CACHEDIR"
+test ! -e "$LIBGUESTFS_CACHEDIR/libguestfs-make-fixed-appliance"
+echo "$LIBGUESTFS_CACHEDIR" > "$1/root"
+touch "$1/kernel" "$1/initrd"
+`
+	if err := os.WriteFile(filepath.Join(dir, "libguestfs-make-fixed-appliance"), []byte(helper), 0755); err != nil {
+		t.Fatal(err)
+	}
+	dest := filepath.Join(dir, "fixed")
+	if err := buildFixedAppliance(dest, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	cache, err := os.ReadFile(filepath.Join(dest, "root"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(strings.TrimSpace(string(cache))); !os.IsNotExist(err) {
+		t.Fatalf("temporary supermin cache still present: %s", cache)
+	}
+}

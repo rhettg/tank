@@ -9,8 +9,19 @@ import (
 	"syscall"
 )
 
+// Fixed appliances snapshot the optional tools installed at build time.
+// Keep older caches intact but skip them when the required tools change.
+func (p platform) applianceName(name string) string {
+	for _, dep := range p.applianceTools {
+		name += "-" + dep.tool
+	}
+	return name
+}
+
 // Keep privileged writes outside the group-writable Tank image store.
-const fixedAppliance = "/var/cache/tank/appliance"
+func setupAppliancePath() string {
+	return filepath.Join("/var/cache/tank", localPlatform().applianceName("appliance"))
+}
 
 func KernelReadable() bool {
 	matches, _ := filepath.Glob("/boot/vmlinuz-*")
@@ -38,7 +49,7 @@ func GuestfsVersion(ctx context.Context) (string, error) {
 }
 
 func AppliancePath(dir, version string) string {
-	return filepath.Join(dir, "guestfs", "appliance-"+version)
+	return filepath.Join(dir, "guestfs", localPlatform().applianceName("appliance-"+version))
 }
 
 func SystemAppliance() string {
@@ -47,7 +58,7 @@ func SystemAppliance() string {
 		"/usr/lib/guestfs/appliance",
 		"/usr/local/lib/guestfs/appliance",
 		os.Getenv("LIBGUESTFS_PATH"),
-		fixedAppliance,
+		setupAppliancePath(),
 	} {
 		if HasAppliance(dir) {
 			return dir
@@ -64,8 +75,15 @@ func (r *Report) appliance(ctx context.Context, dir string) {
 		return
 	}
 	r.check("Guestfs appliance", false, "Build a fixed appliance with tank setup because /boot kernels are not readable")
+	fixedAppliance := setupAppliancePath()
 	r.add("install", "-d", "-o", "root", "-g", "libvirt", "-m", "0750", filepath.Dir(fixedAppliance))
-	r.add("libguestfs-make-fixed-appliance", fixedAppliance)
+	// Isolate root's supermin cache too when optional packages are required.
+	if len(localPlatform().applianceTools) > 0 {
+		r.add("install", "-d", "-m", "0750", "-g", "libvirt", fixedAppliance)
+		r.add("env", "LIBGUESTFS_CACHEDIR="+fixedAppliance, "libguestfs-make-fixed-appliance", fixedAppliance)
+	} else {
+		r.add("libguestfs-make-fixed-appliance", fixedAppliance)
+	}
 	// The helper can preserve mode 0600 on its private kernel copy.
 	files := []string{fixedAppliance + "/kernel", fixedAppliance + "/initrd", fixedAppliance + "/root"}
 	r.add(append([]string{"chgrp", "libvirt"}, files...)...)

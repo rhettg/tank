@@ -32,7 +32,20 @@ func TestGuestfsVersion(t *testing.T) {
 	if err != nil || version != "1.52.0" {
 		t.Fatalf("got %q, %v", version, err)
 	}
-	if path := AppliancePath(dir, version); path != filepath.Join(dir, "guestfs", "appliance-1.52.0") {
-		t.Fatal(path)
+}
+
+func TestApplianceToolCache(t *testing.T) {
+	const legacy = "appliance-1.52.0"
+	if detectPlatform("ID=ubuntu").applianceName(legacy) != legacy {
+		t.Fatal("unexpected invalidation of Ubuntu cache")
+	}
+	arch := detectPlatform("ID=omarchy")
+	current := arch.applianceName(legacy)
+	if current == legacy {
+		t.Fatal("reused an appliance built before GPT support was required")
+	}
+	arch.applianceTools = append(arch.applianceTools, dependency{"extra", "extra"})
+	if arch.applianceName(legacy) == current {
+		t.Fatal("reused an appliance after tool requirements changed")
 	}
 }

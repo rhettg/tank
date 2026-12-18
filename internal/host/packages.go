@@ -33,18 +33,21 @@ func detectPlatform(release string) platform {
 		case "arch", "omarchy":
 			return platform{
 				// Arch supermin omits optional host packages from the appliance.
-				// Tank probes LVM even on plain disks and runs networked installs.
-				applianceTools: []dependency{{"lvm2", "lvm"}, {"dhcpcd", "dhcpcd"}},
-				install:        []string{"pacman", "-S", "--needed"},
-				libvirt:        "libvirt",
-				emulator:       "qemu-base",
-				image:          "qemu-img",
-				customize:      "guestfs-tools",
-				guestfish:      "libguestfs",
-				virtInstall:    "virt-install",
-				iso:            "cdrtools",
-				dns:            "dnsmasq",
-				firewall:       "iptables",
+				applianceTools: []dependency{
+					{"lvm2", "lvm"},
+					{"dhcpcd", "dhcpcd"},
+					{"gptfdisk", "sgdisk"},
+				},
+				install:     []string{"pacman", "-S", "--needed"},
+				libvirt:     "libvirt",
+				emulator:    "qemu-base",
+				image:       "qemu-img",
+				customize:   "guestfs-tools",
+				guestfish:   "libguestfs",
+				virtInstall: "virt-install",
+				iso:         "cdrtools",
+				dns:         "dnsmasq",
+				firewall:    "iptables",
 			}
 		case "debian", "ubuntu":
 			emulator := "qemu-system-x86"
